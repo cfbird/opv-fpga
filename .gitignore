@@ -1,0 +1,7 @@
+# fetched code, built files, local results and notes
+build/
+results/
+STATUS.md
+boards/b210/local.sh
+__pycache__/
+*.cf
