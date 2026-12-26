@@ -1,0 +1,121 @@
+diff --git a/hdl/fpga/platforms/bladerf/bladerf-hosted.qip b/hdl/fpga/platforms/bladerf/bladerf-hosted.qip
+index 0604d82..f49d9c7 100644
+--- a/hdl/fpga/platforms/bladerf/bladerf-hosted.qip
++++ b/hdl/fpga/platforms/bladerf/bladerf-hosted.qip
+@@ -38,6 +38,11 @@ set_global_assignment -name VHDL_FILE [file normalize [file join $nuand_ip   syn
+ set_global_assignment -name VHDL_FILE [file normalize [file join $common_dir vhdl/fx3_gpif_p.vhd]]
+ set_global_assignment -name VHDL_FILE [file normalize [file join $common_dir vhdl/fx3_gpif.vhd]]
+ set_global_assignment -name VHDL_FILE [file normalize [file join $nuand_ip   synthesis/rx_packet_generator.vhd]]
++# Opulent Voice receiver
++foreach f {rx_rom rx_demod rx_acq rx_frame rx_core opv_taps opv_decim opv_rx_bladerf opv_pll} {
++    set_global_assignment -name VHDL_FILE [file normalize [file join $here vhdl/opv/$f.vhd]]
++}
++
+ set_global_assignment -name VHDL_FILE [file normalize [file join $here       vhdl/bladerf-hosted.vhd]]
+ 
+ # SDC Constraints
+diff --git a/hdl/fpga/platforms/bladerf/constraints/bladerf.sdc b/hdl/fpga/platforms/bladerf/constraints/bladerf.sdc
+index 1354cd0..3418356 100644
+--- a/hdl/fpga/platforms/bladerf/constraints/bladerf.sdc
++++ b/hdl/fpga/platforms/bladerf/constraints/bladerf.sdc
+@@ -118,3 +118,6 @@ set_false_path -from {fx3_gpif*rx_enable} -to {rx_fifo*:wraclr|*}
+ # Expansion ports
+ set_false_path -from * -to [get_ports {exp_spi_clock exp_spi_mosi exp_gpio[*] mini_exp1 mini_exp2}]
+ set_false_path -from [get_ports {exp_gpio[*] exp_clock_in mini_exp1 mini_exp2}]
++
++# Opulent Voice receiver: 57.6 MHz, everything that crosses to or from it is held still and synchronized in opv_rx_bladerf.vhd
++set_clock_groups -asynchronous -group [get_clocks {U_opv_pll|*}]
+diff --git a/hdl/fpga/platforms/bladerf/vhdl/bladerf-hosted.vhd b/hdl/fpga/platforms/bladerf/vhdl/bladerf-hosted.vhd
+index 2dc8edd..412bbc2 100644
+--- a/hdl/fpga/platforms/bladerf/vhdl/bladerf-hosted.vhd
++++ b/hdl/fpga/platforms/bladerf/vhdl/bladerf-hosted.vhd
+@@ -53,6 +53,14 @@ architecture hosted_bladerf of bladerf is
+     signal nios_xb_gpio_in  : std_logic_vector(31 downto 0) ;
+     signal nios_xb_gpio_out : std_logic_vector(31 downto 0) ;
+     signal nios_xb_gpio_dir : std_logic_vector(31 downto 0) ;
++
++    -- Opulent Voice receiver
++    signal opv_clk          : std_logic ;
++    signal opv_locked       : std_logic ;
++    signal opv_own          : std_logic ;
++    signal opv_i            : signed(15 downto 0) ;
++    signal opv_q            : signed(15 downto 0) ;
++    signal opv_valid        : std_logic ;
+     signal xb_gpio_dir      : std_logic_vector(31 downto 0) ;
+ 
+     signal correction_rx_phase_gain :  std_logic_vector(31 downto 0);
+@@ -812,9 +820,34 @@ begin
+         end if;
+     end process ;
+ 
+-    rx_samples(0).data_i <= rx_sample_corrected_i;
+-    rx_samples(0).data_q <= rx_sample_corrected_q;
+-    rx_samples(0).data_v <= rx_sample_corrected_valid;
++    -- The stream to the host carries the radio's samples unless the Opulent Voice receiver has been told to use it
++    rx_samples(0).data_i <= opv_i     when opv_own = '1' else rx_sample_corrected_i;
++    rx_samples(0).data_q <= opv_q     when opv_own = '1' else rx_sample_corrected_q;
++    rx_samples(0).data_v <= opv_valid when opv_own = '1' else rx_sample_corrected_valid;
++
++    U_opv_pll : entity work.opv_pll
++      port map (
++        inclk0      => c4_clock,
++        c0          => opv_clk,
++        locked      => opv_locked
++      ) ;
++
++    U_opv_rx : entity work.opv_rx_bladerf
++      port map (
++        clk         => opv_clk,
++        locked      => opv_locked,
++        rclk        => rx_clock,
++        rv          => rx_sample_corrected_valid,
++        ri          => rx_sample_corrected_i,
++        rq          => rx_sample_corrected_q,
++        own         => opv_own,
++        ov          => opv_valid,
++        oi          => opv_i,
++        oq          => opv_q,
++        nclk        => \80MHz\,
++        wr          => nios_xb_gpio_out,
++        rd          => nios_xb_gpio_in
++      ) ;
+ 
+     U_rx_iq_correction : entity work.iq_correction(rx)
+       generic map(
+@@ -1223,20 +1256,9 @@ begin
+     xb_gpio_direction : process(all)
+     begin
+         for i in 0 to 31 loop
+-            if (xb_gpio_dir(i) = '1') then
+-                nios_xb_gpio_in(i) <= nios_xb_gpio_out(i);
+-                if (nios_gpio.o.xb_mode = "10" and i + 1 = 2) then
+-                    exp_gpio(i+1) <= nios_ss_n(1);
+-                elsif (i + 1 /= 1) then
+-                    exp_gpio(i+1) <= nios_xb_gpio_out(i);
+-                end if;
+-            else
+-                if (i + 1 = 1) then
+-                    nios_xb_gpio_in(i) <= exp_clock_in;
+-                else
+-                    nios_xb_gpio_in(i) <= exp_gpio(i + 1);
+-                    exp_gpio(i + 1) <= 'Z';
+-                end if;
++            -- The registers of the expansion port belong to the Opulent Voice receiver: the pins stay inputs, expansion boards do not work with this image
++            if (i + 1 /= 1) then
++                exp_gpio(i + 1) <= 'Z';
+             end if;
+         end loop ;
+     end process ;
+diff --git a/hdl/fpga/platforms/bladerf/vhdl/bladerf_p.vhd b/hdl/fpga/platforms/bladerf/vhdl/bladerf_p.vhd
+index 29f5ec1..9cde3c7 100644
+--- a/hdl/fpga/platforms/bladerf/vhdl/bladerf_p.vhd
++++ b/hdl/fpga/platforms/bladerf/vhdl/bladerf_p.vhd
+@@ -114,7 +114,7 @@ package bladerf_p is
+ 
+     constant TX_FIFO_WWIDTH         : natural := 32;    -- write side data width
+     constant TX_FIFO_RWIDTH         : natural := 32;    -- read side data width
+-    constant TX_FIFO_LENGTH         : natural := 16384;  -- samples
++    constant TX_FIFO_LENGTH         : natural := 4096;  -- samples (16384 in the standard image; makes room for the Opulent Voice receiver)
+ 
+     constant RX_FIFO_WWIDTH         : natural := 32;    -- write side data width
+     constant RX_FIFO_RWIDTH         : natural := 32;    -- read side data width

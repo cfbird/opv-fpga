@@ -9,6 +9,7 @@ I/Q in at 8 samples per symbol (433.6 kS/s), 134-byte frames out, all in the FPG
 - `sim/run.sh FILE.i16 [clocks per sample]`: the VHDL in GHDL against the model.
 - `model/`: also `model.cpp` (first floating-point study), `rx_rate.cpp` (the patched C++ receiver at any sample rate) and `gen.py`, `sweep.py`, `first.py`, `rate_test.py` (test signals and comparisons).
 - `boards/b210/`: `opv_rx_b210.vhd` connects the receiver to the B210's samples and user registers; `opv_b210_rx.cpp` is the host program (receive only).
+- `boards/bladerf-x40/`: `opv_rx_bladerf.vhd` connects the receiver to the bladeRF's samples, sample stream and registers; `opv_decim.vhd` is the input filter; `opv_bladerf_rx.cpp` is the host program (receive only). `taps.py` makes the filter's coefficients, `decim.cpp` is its model, `gen8.py` makes test signals, `sim.sh` runs it all in GHDL against the models.
 
 ## How it works
 
@@ -26,6 +27,15 @@ Needs about 128 clocks per sample: 55.5008 MHz. One multiplier in the demodulato
 
 Whole B210 image with the stock radio (two channels): 44,149 LUTs (47%), 162 of 180 DSP48, timing met at 61.44 MHz constraints.
 
+## On the bladeRF x40
+
+1. The radio runs at 3468.8 kS/s and is tuned 867.2 kHz below the signal, which then sits at a quarter of the sample rate, clear of the radio's DC spike.
+2. A 112-tap filter with rotated coefficients moves the signal to 0 Hz and divides the rate by 8, to 433.6 kS/s, without a separate mixer. Ripple 0.004 dB up to 130 kHz, at least 89 dB down where other signals would fold onto the wanted one.
+3. The receiver runs at 57.6 MHz (38.4 MHz x 3/2), 132.8 clocks per sample.
+4. Control goes through the registers of the expansion port, whose pins stay inputs. Decoded frames travel in the normal sample stream, 38 words each, because reading them through registers would be slow.
+
+Size of the whole image, with Nuand's radio functions: 23,710 of 39,600 logic elements, 112 of 126 M9K memory blocks, 37 of 232 9-bit multipliers. Nuand's image alone: 12,224, 95 and 16. To make room, the transmit sample buffer went from 16,384 to 4,096 samples. Timing met, with 0.275 ns to spare on the receiver's clock.
+
 ## Proof
 
 - Simulation: 8 cases (clean, 3 dB, 2 dB, near-silent, clipped, two off-air, one with a dropout; one at real speed, 128 clocks per sample): every soft value, estimate, decode and frame equals `fix.cpp`.
@@ -33,9 +43,13 @@ Whole B210 image with the stock radio (two channels): 44,149 LUTs (47%), 162 of 
 - B210 hardware, 29 off-air recordings (1,483 frames): every frame equal. One checksum differed at first: an estimate fell between the end of a frame and the end of its decoding, when the chip does not know yet that it is locked. `fix.cpp late=47` imitates the delay of the test mode and gives the chip's checksums for all 29. At real speed it is about 656 samples; the number of clean frames stays the same (1395).
 - B210 live, receive only, 925.5 MHz, 30 s without a transmitter: no samples lost, no false signal.
 - Over the air, 2026-12-25: 18 short bursts from a bladeRF x40, 3 m away. The results are in [the README](../README.md). In every run the chip and `fix.cpp` gave the same frames, and no samples were lost.
-- At receive gain 28 and below the signal was under the noise. The B210's own noise doubles between gain 34 and 28, with the stock image too.
+- At B210 receive gain 28 and below the signal was under the noise. The B210's own noise doubles between gain 34 and 28, with the stock image too.
 - A 915 MHz band filter on the B210 did not help here: phone and TV signals fell by 24 to 34 dB, but they had not been overloading the radio, and the wanted signal fell by 3.7 dB (part of that may be the antenna having moved).
-- Input level: no loss down to a signal of about 2 steps; noise at receive gain 40 is 4.2 steps rms. Use gain 50 to 60.
+- bladeRF x40, model: over 200 frames per noise level (Es/N0 1 to 6 dB) the path with the extra filter gets the same number of frames as the B210 path within 4. No false frame in 120 s of noise.
+- bladeRF x40, simulation, one test signal of two frames at 6 dB: all 70,823 filtered samples equal the model, and so do the frames, read from the sample stream or from registers.
+- bladeRF x40, hardware: the same signal sent through registers into the filter, and into the receiver directly, gives the frames and checksums of the model. Receiving for 60 s without a transmitter: no samples lost, no false frame.
+- bladeRF x40, over the air, 2026-12-26: three bursts from a B210, results in [the README](../README.md). No samples lost.
+- Input level (B210): no loss down to a signal of about 2 steps; noise at receive gain 40 is 4.2 steps rms. Use gain 50 to 60.
 
 ## Against the patched C++ receiver
 
