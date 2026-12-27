@@ -58,3 +58,19 @@ index f03c5ea..8c3b1ef 100644
        .DEVICE("SPARTAN6")
     ) radio_0 (
        .radio_clk(radio_clk), .radio_rst(radio_rst),
+diff --git a/fpga/usrp3/top/b200/timing.ucf b/fpga/usrp3/top/b200/timing.ucf
+index 6264449..20e896b 100644
+--- a/fpga/usrp3/top/b200/timing.ucf
++++ b/fpga/usrp3/top/b200/timing.ucf
+@@ -16,6 +16,11 @@ TIMESPEC "TS_IFCLK" = PERIOD "IFCLK" 10000 ps HIGH 50 %;
+ NET "codec_data_clk_p" TNM_NET = "codec_data_clk_p";
+ TIMESPEC "TS_codec_data_clk_p" = PERIOD "codec_data_clk_p" 16276 ps HIGH 50 %;
+ 
++# With one channel in use, radio_clk is the converter's clock itself, not half of it.  The tools follow only the
++# half-speed branch through the clock switch and check radio_clk at 30.72 MHz; this line asks for 57 MHz.
++NET "radio_clk" TNM_NET = "radio_clk_sync";
++TIMESPEC "TS_radio_clk_single" = FROM "radio_clk_sync" TO "radio_clk_sync" 17500 ps;
++
+ #always use IOB for GPIF pins for awesome timing
+ INST "GPIF_*" IOB = TRUE;
+ 

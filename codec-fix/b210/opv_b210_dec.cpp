@@ -11,7 +11,7 @@
 int main(int c, char** v)
 {
     if (c < 2) { fprintf(stderr, "usage: %s image.bin [master_clock_hz]\n", v[0]); return 2; }
-    auto u = uhd::usrp::multi_usrp::make(std::string("type=b200,enable_user_regs,fpga=") + v[1] + ",master_clock_rate=" + (c > 2 ? v[2] : "61.44e6"));
+    auto u = uhd::usrp::multi_usrp::make(std::string("type=b200,enable_user_regs,fpga=") + v[1] + ",master_clock_rate=" + (c > 2 ? v[2] : "56e6"));
     auto r = u->get_user_settings_iface(0);
     auto status = [&] { return r->peek64(8); };
     r->poke32(12, 0);                                               // register 3: forget any partly written frame

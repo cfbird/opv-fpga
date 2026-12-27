@@ -71,6 +71,7 @@ The image is the stock UHD 4.9.0.1 image plus the receiver, so the radio keeps w
 - `live` only receives. This program never transmits.
 - Nothing is flashed. UHD loads the image over USB, and unplugging the radio clears it.
 - ISE settings of your own (licence file and so on) can go in `boards/b210/local.sh`.
+- **Timing:** Ettus' constraint file lets ISE check the receiver's clock only at 30.72 MHz, half of what the radio uses with one channel. The patch adds the missing rule, and `check_timing.sh` checks the finished image for one channel at 56 MHz: no errors, slowest path 17.2 ns (58 MHz); the receiver runs at 55.5 MHz. If a build misses it, `SEED=2` (up to 100) places everything differently. The results over the air above are from the image before this rule, with the same receiver in it; on the 29 recordings described in `docs/DESIGN.md`, both images give the same frames and checksums.
 
 ### On a bladeRF x40
 
@@ -117,7 +118,7 @@ To repeat the simulation, after `get-ori.sh`:
     g++ -std=c++17 -O2 -DWITH_DEC -Ibuild/opv-cxx-demod/src codec-fix/vec.cpp -o build/vec
     codec-fix/run.sh build/vec 96 100                # 96 frames, no noise
 
-`codec-fix/b210/` has a B210 image with only this decoder, and a program that feeds it.
+`codec-fix/b210/` has a B210 image with only this decoder, and a program that feeds it. It is checked for 56 MHz in the same way as the receiver's image, and runs at that speed unless told otherwise.
 
 ## Licence
 

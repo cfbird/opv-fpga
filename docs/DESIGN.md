@@ -41,6 +41,7 @@ Size of the whole image, with Nuand's radio functions: 23,710 of 39,600 logic el
 - Simulation: 8 cases (clean, 3 dB, 2 dB, near-silent, clipped, two off-air, one with a dropout; one at real speed, 128 clocks per sample): every soft value, estimate, decode and frame equals `fix.cpp`.
 - B210 hardware, same 8 cases sent through user registers: frames and both checksums equal the model.
 - B210 hardware, 29 off-air recordings (1,483 frames): every frame equal. One checksum differed at first: an estimate fell between the end of a frame and the end of its decoding, when the chip does not know yet that it is locked. `fix.cpp late=47` imitates the delay of the test mode and gives the chip's checksums for all 29. At real speed it is about 656 samples; the number of clean frames stays the same (1395).
+- Both B210 images built again on 2026-12-27 with a rule for the receiver's clock (see README, Timing): the same frames and checksums on the 29 recordings as before, and the decoder-only image gives the same 600 simulated and 7 damaged frames as the VHDL simulation.
 - B210 live, receive only, 925.5 MHz, 30 s without a transmitter: no samples lost, no false signal.
 - Over the air, 2026-12-25: 18 short bursts from a bladeRF x40, 3 m away. The results are in [the README](../README.md). In every run the chip and `fix.cpp` gave the same frames, and no samples were lost.
 - At B210 receive gain 28 and below the signal was under the noise. The B210's own noise doubles between gain 34 and 28, with the stock image too.
