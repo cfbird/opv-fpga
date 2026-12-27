@@ -36,6 +36,18 @@ Received over the air by the B210: bladeRF x40 to B210, 3 m apart indoors, blade
 | 34 | 96 of 100 | 96 |
 | 28 | 0 of 100 | 0 |
 
+The present image (built 2026-12-27, see Timing), same direction, one transmission of six bursts of 50 frames at falling strength, B210 receive gain 60, 915 MHz band filter on its input, bladeRF transmit gain 30 with an attenuator:
+
+| Strength sent | Es/N0 measured | Frames received exactly |
+|---|---|---|
+| full, twice | 26 dB | 100 of 100 |
+| -10 dB | 16 dB | 50 of 50 |
+| -16 dB | 8 dB | 50 of 50 |
+| -20 dB | 4 dB | 50 of 50 |
+| -24 dB | about 0.5 dB | 2 of 50 (7 more came out damaged) |
+
+The chip and `fix.cpp` gave the same frames, and no samples were lost.
+
 Received over the air by the bladeRF x40: B210 to bladeRF, about 3 m apart indoors, bladeRF receive gain 40, 915 MHz band filter on its input. One burst of 50 frames each:
 
 | B210 transmit gain | Frames received exactly |
@@ -71,7 +83,7 @@ The image is the stock UHD 4.9.0.1 image plus the receiver, so the radio keeps w
 - `live` only receives. This program never transmits.
 - Nothing is flashed. UHD loads the image over USB, and unplugging the radio clears it.
 - ISE settings of your own (licence file and so on) can go in `boards/b210/local.sh`.
-- **Timing:** Ettus' constraint file lets ISE check the receiver's clock only at 30.72 MHz, half of what the radio uses with one channel. The patch adds the missing rule, and `check_timing.sh` checks the finished image for one channel at 56 MHz: no errors, slowest path 17.2 ns (58 MHz); the receiver runs at 55.5 MHz. If a build misses it, `SEED=2` (up to 100) places everything differently. The results over the air above are from the image before this rule, with the same receiver in it; on the 29 recordings described in `docs/DESIGN.md`, both images give the same frames and checksums.
+- **Timing:** Ettus' constraint file lets ISE check the receiver's clock only at 30.72 MHz, half of what the radio uses with one channel. The patch adds the missing rule, and `check_timing.sh` checks the finished image for one channel at 56 MHz: no errors, slowest path 17.2 ns (58 MHz); the receiver runs at 55.5 MHz. If a build misses it, `SEED=2` (up to 100) places everything differently. The B210 results by receive gain above are from the image before this rule, those by strength from the one with it; on the 29 recordings described in `docs/DESIGN.md`, both images give the same frames and checksums.
 
 ### On a bladeRF x40
 

@@ -44,6 +44,7 @@ Size of the whole image, with Nuand's radio functions: 23,710 of 39,600 logic el
 - Both B210 images built again on 2026-12-27 with a rule for the receiver's clock (see README, Timing): the same frames and checksums on the 29 recordings as before, and the decoder-only image gives the same 600 simulated and 7 damaged frames as the VHDL simulation.
 - B210 live, receive only, 925.5 MHz, 30 s without a transmitter: no samples lost, no false signal.
 - Over the air, 2026-12-25: 18 short bursts from a bladeRF x40, 3 m away. The results are in [the README](../README.md). In every run the chip and `fix.cpp` gave the same frames, and no samples were lost.
+- Over the air, 2026-12-27, with the image built that day: one transmission of six bursts from the bladeRF x40 at falling strength. 250 of 250 frames down to about 4 dB Es/N0, 2 of 50 at about 0.5 dB, again the same frames as `fix.cpp`.
 - At B210 receive gain 28 and below the signal was under the noise. The B210's own noise doubles between gain 34 and 28, with the stock image too.
 - A 915 MHz band filter on the B210 did not help here: phone and TV signals fell by 24 to 34 dB, but they had not been overloading the radio, and the wanted signal fell by 3.7 dB (part of that may be the antenna having moved).
 - bladeRF x40, model: over 200 frames per noise level (Es/N0 1 to 6 dB) the path with the extra filter gets the same number of frames as the B210 path within 4. No false frame in 120 s of noise.
